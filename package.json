@@ -1,0 +1,17 @@
+{
+  "name": "oi-agent",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "bun run --cwd apps/web dev",
+    "typecheck": "bun run --cwd apps/web typecheck && bun run --cwd packages/agent typecheck"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^5"
+  }
+}
