@@ -313,7 +313,7 @@ export default function ChatPage() {
   };
 
   return (
-    <SidebarProvider>
+    <SidebarProvider className="h-dvh overflow-hidden">
       <AppSidebar onNewChat={() => setMessages([])} hasMessages={hasMessages} />
 
       <SidebarInset className="flex h-dvh min-w-0 flex-col">

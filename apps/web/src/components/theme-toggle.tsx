@@ -9,7 +9,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { CheckIcon, MonitorIcon, MoonIcon, SunIcon } from "lucide-react";
 import { useTheme } from "next-themes";
-import { useEffect, useState } from "react";
 
 const OPTIONS = [
   { value: "light", label: "Light", icon: SunIcon },
@@ -18,20 +17,20 @@ const OPTIONS = [
 ] as const;
 
 export function ThemeToggle() {
-  const { theme, setTheme, resolvedTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => setMounted(true), []);
-
-  const current = mounted ? resolvedTheme : undefined;
-  const Icon = current === "light" ? SunIcon : MoonIcon;
+  const { theme, setTheme } = useTheme();
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <Button size="icon" variant="ghost" aria-label="Toggle theme">
-            <Icon className="size-4" />
+          <Button
+            size="icon"
+            variant="ghost"
+            aria-label="Toggle theme"
+            className="relative"
+          >
+            <SunIcon className="size-4 scale-100 rotate-0 transition-all dark:scale-0 dark:-rotate-90" />
+            <MoonIcon className="absolute size-4 scale-0 rotate-90 transition-all dark:scale-100 dark:rotate-0" />
           </Button>
         }
       />
@@ -44,7 +43,7 @@ export function ThemeToggle() {
           >
             <OptionIcon className="size-4" />
             <span className="flex-1">{label}</span>
-            {mounted && theme === value && <CheckIcon className="size-4" />}
+            {theme === value && <CheckIcon className="size-4" />}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

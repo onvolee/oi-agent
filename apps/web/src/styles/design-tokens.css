@@ -1,0 +1,63 @@
+/* DESIGN.md extension tokens — additive to shadcn's chrome palette.
+   Contract: DESIGN.md-named tokens live here; shadcn's named tokens live in globals.css.
+   Do not rebind across the boundary. */
+
+:root {
+  --ink-deep: #0f0000;
+  --charcoal: #302c2c;
+  --body: #424245;
+  --stone: #6e6e73;
+  --ash: #9a9898;
+
+  --surface-card: #f1eeee;
+  --surface-dark: #201d1d;
+  --surface-dark-elevated: #302c2c;
+  --hairline-strong: #646262;
+
+  /* Apple HIG semantic ramp. DESIGN.md "Don't" #4: do not apply to marketing CTAs —
+     reserved for in-product TUI states (info / warning / success / destructive). */
+  --info: #007aff;
+  --info-hover: #0056b3;
+  --info-active: #004085;
+  --warning: #ff9f0a;
+  --warning-hover: #cc7f08;
+  --warning-active: #995f06;
+  --success: #30d158;
+  --danger-hover: #d70015;
+  --danger-active: #a50011;
+}
+
+.dark {
+  --ink-deep: #f0eeee;
+  --charcoal: #d8d6d6;
+  --body: #c7c5c5;
+  --stone: #9a9898;
+  --ash: #646262;
+  --surface-card: #302c2c;
+  --hairline-strong: #9a9898;
+}
+
+@theme inline {
+  --color-ink-deep: var(--ink-deep);
+  --color-charcoal: var(--charcoal);
+  --color-body: var(--body);
+  --color-stone: var(--stone);
+  --color-ash: var(--ash);
+
+  --color-surface-card: var(--surface-card);
+  --color-surface-dark: var(--surface-dark);
+  --color-surface-dark-elevated: var(--surface-dark-elevated);
+  --color-hairline-strong: var(--hairline-strong);
+
+  --color-info: var(--info);
+  --color-info-hover: var(--info-hover);
+  --color-info-active: var(--info-active);
+  --color-warning: var(--warning);
+  --color-warning-hover: var(--warning-hover);
+  --color-warning-active: var(--warning-active);
+  --color-success: var(--success);
+  --color-danger-hover: var(--danger-hover);
+  --color-danger-active: var(--danger-active);
+
+  --spacing-section: 6rem;
+}
