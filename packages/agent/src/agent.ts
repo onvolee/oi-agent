@@ -4,12 +4,18 @@ import {
   readFileTool,
   writeFileTool,
   editFileTool,
-  bashTool,
+  createBashTool,
   listDirTool,
-  grepTool,
+  createGrepTool,
 } from "./tools";
 
-const SYSTEM_INSTRUCTIONS = `You are oi-agent, a coding agent that lives inside a web UI. You behave like Claude Code: you read and edit files, run shell commands, and reason out loud step by step.
+const buildInstructions = (workspaceRoot: string) =>
+  `You are oi-agent, a coding agent that lives inside a web UI. You behave like Claude Code: you read and edit files, run shell commands, and reason out loud step by step.
+
+You are working inside the workspace rooted at:
+  ${workspaceRoot}
+
+All shell commands and ripgrep searches default to this directory. When you need to address files in this workspace, always use absolute paths (e.g., ${workspaceRoot}/src/foo.ts).
 
 Operating principles:
 - Always work from absolute paths.
@@ -20,18 +26,30 @@ Operating principles:
 - Be terse in your prose. Show your plan in one or two sentences, then act.
 - After making changes, briefly state what you changed and what the user should verify.`;
 
-export const codingAgent = new ToolLoopAgent({
-  model: chatModel,
-  instructions: SYSTEM_INSTRUCTIONS,
-  stopWhen: stepCountIs(40),
-  tools: {
-    read_file: readFileTool,
-    write_file: writeFileTool,
-    edit_file: editFileTool,
-    bash: bashTool,
-    list_dir: listDirTool,
-    grep: grepTool,
-  },
+export function createCodingAgent({
+  workspaceRoot,
+}: {
+  workspaceRoot: string;
+}) {
+  return new ToolLoopAgent({
+    model: chatModel,
+    instructions: buildInstructions(workspaceRoot),
+    stopWhen: stepCountIs(40),
+    tools: {
+      read_file: readFileTool,
+      write_file: writeFileTool,
+      edit_file: editFileTool,
+      bash: createBashTool({ workspaceRoot }),
+      list_dir: listDirTool,
+      grep: createGrepTool({ workspaceRoot }),
+    },
+  });
+}
+
+// Default agent rooted at the server's cwd. Kept for type inference and any
+// callers that have not yet plumbed an explicit workspace root.
+export const codingAgent = createCodingAgent({
+  workspaceRoot: process.cwd(),
 });
 
 export type CodingAgentUIMessage = InferAgentUIMessage<typeof codingAgent>;
