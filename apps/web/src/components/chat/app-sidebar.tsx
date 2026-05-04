@@ -2,7 +2,6 @@
 
 import { SettingsDialog } from "@/components/settings-dialog";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -44,6 +43,7 @@ import {
   SparklesIcon,
   Trash2Icon,
 } from "lucide-react";
+import { motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -186,12 +186,16 @@ function ChatRow({
           <Link href={`/w/${workspaceId}/c/${chat.id}`}>
             <span className="truncate">{title}</span>
             {pending && (
-              <Badge
+              <motion.span
+                initial={{ opacity: 0, scale: 0.6 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.2, ease: "easeOut" }}
                 aria-label="In progress"
-                className="ml-auto h-4 gap-1 border-transparent bg-emerald-500 px-1.5 text-white shadow-none group-data-[collapsible=icon]:hidden"
+                className="relative ml-auto mr-1 inline-flex h-2 w-2 shrink-0 items-center justify-center group-data-[collapsible=icon]:hidden"
               >
-                <span className="size-1.5 animate-pulse rounded-full bg-white" />
-              </Badge>
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
+                <span className="relative size-1 rounded-full bg-emerald-500" />
+              </motion.span>
             )}
           </Link>
         }
