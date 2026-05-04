@@ -115,6 +115,42 @@ class ChatImageStateStore {
   }
 }
 
+type ChatStatus = "submitted" | "streaming" | "ready" | "error";
+
+// Mirrors each Chat instance's status into a subscription-friendly map so
+// non-mounted chat rows (the sidebar) can react to status changes without
+// holding a useChat() reference. Populated in registry.create() via the
+// Chat's ~registerStatusCallback hook.
+class ChatStatusStore {
+  private map = new Map<string, ChatStatus>();
+  private listenersByChat = new Map<string, Set<() => void>>();
+
+  get(chatId: string): ChatStatus | undefined {
+    return this.map.get(chatId);
+  }
+
+  set(chatId: string, status: ChatStatus | null): void {
+    if (status === null) {
+      this.map.delete(chatId);
+    } else {
+      this.map.set(chatId, status);
+    }
+    this.listenersByChat.get(chatId)?.forEach((l) => l());
+  }
+
+  subscribe(chatId: string, listener: () => void): () => void {
+    let set = this.listenersByChat.get(chatId);
+    if (!set) {
+      set = new Set();
+      this.listenersByChat.set(chatId, set);
+    }
+    set.add(listener);
+    return () => {
+      set!.delete(listener);
+    };
+  }
+}
+
 type Registry = {
   has: (chatId: string) => boolean;
   get: (chatId: string) => ChatInstance | undefined;
@@ -125,6 +161,7 @@ type Registry = {
   drop: (chatId: string) => void;
   modelStore: ChatModelStore;
   imageStateStore: ChatImageStateStore;
+  chatStatusStore: ChatStatusStore;
 };
 
 const RegistryContext = createContext<Registry | null>(null);
@@ -167,6 +204,7 @@ export function ChatRegistryProvider({ children }: { children: ReactNode }) {
   const imageStateStoreRef = useRef<ChatImageStateStore>(
     new ChatImageStateStore(),
   );
+  const chatStatusStoreRef = useRef<ChatStatusStore>(new ChatStatusStore());
 
   const value: Registry = {
     has: (chatId) => mapRef.current.has(chatId),
@@ -181,6 +219,10 @@ export function ChatRegistryProvider({ children }: { children: ReactNode }) {
         modelStore: modelStoreRef.current,
       });
       mapRef.current.set(chatId, chat);
+      chatStatusStoreRef.current.set(chatId, chat.status);
+      chat["~registerStatusCallback"](() => {
+        chatStatusStoreRef.current.set(chatId, chat.status);
+      });
       return chat;
     },
     drop: (chatId) => {
@@ -191,9 +233,11 @@ export function ChatRegistryProvider({ children }: { children: ReactNode }) {
         busy: false,
         error: null,
       });
+      chatStatusStoreRef.current.set(chatId, null);
     },
     modelStore: modelStoreRef.current,
     imageStateStore: imageStateStoreRef.current,
+    chatStatusStore: chatStatusStoreRef.current,
   };
 
   return (
@@ -273,6 +317,29 @@ export function useChatImageState(chatId: string): {
     setBusy: (next) => imageStateStore.set(chatId, { busy: next }),
     setError: (next) => imageStateStore.set(chatId, { error: next }),
   };
+}
+
+// Returns true while a chat has an in-flight request — either text streaming
+// from the AI SDK Chat instance or an image generation tracked in the image
+// state store. Drives the sidebar's "still working" indicator on inactive
+// chats.
+export function useChatPending(chatId: string): boolean {
+  const { imageStateStore, chatStatusStore } = useChatRegistry();
+
+  const imageBusy = useSyncExternalStore(
+    (listener) => imageStateStore.subscribe(chatId, listener),
+    () => imageStateStore.get(chatId).busy,
+    () => false,
+  );
+  const chatStatus = useSyncExternalStore(
+    (listener) => chatStatusStore.subscribe(chatId, listener),
+    () => chatStatusStore.get(chatId),
+    () => undefined,
+  );
+
+  return (
+    imageBusy || chatStatus === "submitted" || chatStatus === "streaming"
+  );
 }
 
 // Returns the long-lived Chat instance for chatId. On first access, fetches

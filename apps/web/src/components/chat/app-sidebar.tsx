@@ -2,6 +2,7 @@
 
 import { SettingsDialog } from "@/components/settings-dialog";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -31,7 +32,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
-import { useChatRegistry } from "@/lib/chat-registry";
+import { useChatPending, useChatRegistry } from "@/lib/chat-registry";
 import type { Chat } from "@/lib/db/chats";
 import type { Workspace } from "@/lib/db/workspaces";
 import { generateId } from "ai";
@@ -151,6 +152,7 @@ function ChatRow({
 }) {
   const router = useRouter();
   const registry = useChatRegistry();
+  const pending = useChatPending(chat.id);
   const [open, setOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const title = chat.title ?? "Untitled chat";
@@ -183,6 +185,14 @@ function ChatRow({
         render={
           <Link href={`/w/${workspaceId}/c/${chat.id}`}>
             <span className="truncate">{title}</span>
+            {pending && (
+              <Badge
+                aria-label="In progress"
+                className="ml-auto h-4 gap-1 border-transparent bg-emerald-500 px-1.5 text-white shadow-none group-data-[collapsible=icon]:hidden"
+              >
+                <span className="size-1.5 animate-pulse rounded-full bg-white" />
+              </Badge>
+            )}
           </Link>
         }
       />
