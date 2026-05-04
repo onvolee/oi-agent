@@ -28,7 +28,7 @@ const fromRow = (row: Row): Workspace => ({
 
 export function listWorkspaces(): Workspace[] {
   const rows = getDb()
-    .prepare<Row, []>(
+    .prepare<[], Row>(
       "SELECT * FROM workspaces ORDER BY last_opened_at DESC"
     )
     .all();
@@ -37,14 +37,14 @@ export function listWorkspaces(): Workspace[] {
 
 export function getWorkspace(id: string): Workspace | null {
   const row = getDb()
-    .prepare<Row, [string]>("SELECT * FROM workspaces WHERE id = ?")
+    .prepare<[string], Row>("SELECT * FROM workspaces WHERE id = ?")
     .get(id);
   return row ? fromRow(row) : null;
 }
 
 export function getWorkspaceByPath(rootPath: string): Workspace | null {
   const row = getDb()
-    .prepare<Row, [string]>("SELECT * FROM workspaces WHERE root_path = ?")
+    .prepare<[string], Row>("SELECT * FROM workspaces WHERE root_path = ?")
     .get(rootPath);
   return row ? fromRow(row) : null;
 }

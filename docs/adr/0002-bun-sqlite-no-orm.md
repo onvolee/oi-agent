@@ -1,7 +1,7 @@
-# ADR 0002: `bun:sqlite` directly, no ORM, DB at `~/.oi-agent/chat.db`
+# ADR 0002: `better-sqlite3`, no ORM, DB at `~/.oi-agent/chat.db`
 
 **Date:** 2026-05-04
-**Status:** Accepted
+**Status:** Accepted (revised 2026-05-04 — see Driver note)
 
 ## Context
 
@@ -9,10 +9,14 @@ oi-agent is single-user and local-first — server runs on the user's machine, n
 
 ## Decision
 
-- **Engine:** `bun:sqlite` (built into Bun, no install)
+- **Engine:** `better-sqlite3` (synchronous, native Node addon)
 - **Location:** `~/.oi-agent/chat.db` (user home, not the repo)
-- **Access:** raw `db.prepare(sql).all/run`, no Drizzle / Prisma / Kysely
+- **Access:** raw `db.prepare(sql).all/get/run`, no Drizzle / Prisma / Kysely
 - **Migrations:** a single `schema.sql` `CREATE TABLE IF NOT EXISTS …` block, idempotent, run once on first connection
+
+### Driver note (revised)
+
+The original draft picked `bun:sqlite` to avoid an install. Empirically, Next.js 16 + Turbopack route handlers run under **true Node**, not Bun's runtime, even when launched via `bun run dev` — `bun:sqlite` fails to load with `Cannot find module 'bun:sqlite'` from `node:internal/modules/cjs/loader`. `better-sqlite3` exposes the same synchronous `prepare/get/all/run` API and works in both Node and Bun runtimes.
 
 ## Alternatives considered
 

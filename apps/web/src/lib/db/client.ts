@@ -1,4 +1,4 @@
-import { Database } from "bun:sqlite";
+import Database from "better-sqlite3";
 import { mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -10,9 +10,11 @@ const SCHEMA_PATH = fileURLToPath(new URL("./schema.sql", import.meta.url));
 
 // Cache the connection on globalThis so HMR in `next dev` reuses it instead of
 // opening a new handle on every module reload.
-const globalForDb = globalThis as unknown as { __oiAgentDb?: Database };
+const globalForDb = globalThis as unknown as {
+  __oiAgentDb?: Database.Database;
+};
 
-export function getDb(): Database {
+export function getDb(): Database.Database {
   if (globalForDb.__oiAgentDb) {
     return globalForDb.__oiAgentDb;
   }
@@ -22,9 +24,9 @@ export function getDb(): Database {
 
   // WAL gives concurrent readers while a write is in flight; foreign_keys is
   // off by default in SQLite and we rely on ON DELETE CASCADE.
-  db.exec("PRAGMA journal_mode = WAL");
-  db.exec("PRAGMA foreign_keys = ON");
-  db.exec("PRAGMA busy_timeout = 5000");
+  db.pragma("journal_mode = WAL");
+  db.pragma("foreign_keys = ON");
+  db.pragma("busy_timeout = 5000");
 
   db.exec(readFileSync(SCHEMA_PATH, "utf8"));
 

@@ -27,7 +27,7 @@ const fromRow = (row: Row): Chat => ({
 
 export function listChatsInWorkspace(workspaceId: string): Chat[] {
   const rows = getDb()
-    .prepare<Row, [string]>(
+    .prepare<[string], Row>(
       "SELECT * FROM chats WHERE workspace_id = ? ORDER BY updated_at DESC"
     )
     .all(workspaceId);
@@ -36,7 +36,7 @@ export function listChatsInWorkspace(workspaceId: string): Chat[] {
 
 export function getChat(id: string): Chat | null {
   const row = getDb()
-    .prepare<Row, [string]>("SELECT * FROM chats WHERE id = ?")
+    .prepare<[string], Row>("SELECT * FROM chats WHERE id = ?")
     .get(id);
   return row ? fromRow(row) : null;
 }

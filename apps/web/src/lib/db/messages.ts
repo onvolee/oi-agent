@@ -18,7 +18,7 @@ const fromRow = (row: Row): CodingAgentUIMessage =>
 
 export function loadMessages(chatId: string): CodingAgentUIMessage[] {
   const rows = getDb()
-    .prepare<Row, [string]>(
+    .prepare<[string], Row>(
       "SELECT * FROM messages WHERE chat_id = ? ORDER BY created_at ASC, id ASC"
     )
     .all(chatId);
