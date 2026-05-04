@@ -91,10 +91,7 @@ export function AppSidebar({
           <SidebarGroupContent>
             <SidebarMenu>
               <SidebarMenuItem>
-                <SidebarMenuButton
-                  tooltip="New chat"
-                  onClick={handleNewChat}
-                >
+                <SidebarMenuButton tooltip="New chat" onClick={handleNewChat}>
                   <MessageSquarePlusIcon />
                   <span>New chat</span>
                 </SidebarMenuButton>
@@ -111,7 +108,7 @@ export function AppSidebar({
                 No chats yet — start one above.
               </div>
             ) : (
-              <SidebarMenu>
+              <SidebarMenu className="gap-1">
                 {chats.map((chat) => (
                   <ChatRow
                     key={chat.id}
@@ -205,7 +202,7 @@ function ChatRow({
             setOpen(true);
           }}
         >
-          <Trash2Icon />
+          <Trash2Icon className="text-danger-active" />
         </SidebarMenuAction>
 
         <DialogContent>
