@@ -69,15 +69,21 @@ class ChatModelStore {
 }
 
 type ImageRequestState = {
+  mode: boolean;
   busy: boolean;
   error: Error | null;
 };
 
-const EMPTY_IMAGE_STATE: ImageRequestState = { busy: false, error: null };
+const EMPTY_IMAGE_STATE: ImageRequestState = {
+  mode: false,
+  busy: false,
+  error: null,
+};
 
-// Per-chat in-flight state for image generation. Lives outside the ChatPane
-// component so that switching chats mid-request doesn't drop the loading
-// indicator or the error — the next mount reads the same store.
+// Per-chat image-generation state (toggle position, in-flight, last error).
+// Lives outside the ChatPane component so that switching chats mid-request
+// doesn't drop the loading indicator, the toggle position, or the error —
+// the next mount reads the same store.
 class ChatImageStateStore {
   private map = new Map<string, ImageRequestState>();
   private listenersByChat = new Map<string, Set<() => void>>();
@@ -88,7 +94,7 @@ class ChatImageStateStore {
 
   set(chatId: string, next: Partial<ImageRequestState>): void {
     const merged = { ...this.get(chatId), ...next };
-    if (!merged.busy && merged.error === null) {
+    if (!merged.mode && !merged.busy && merged.error === null) {
       this.map.delete(chatId);
     } else {
       this.map.set(chatId, merged);
@@ -180,7 +186,11 @@ export function ChatRegistryProvider({ children }: { children: ReactNode }) {
     drop: (chatId) => {
       mapRef.current.delete(chatId);
       modelStoreRef.current.set(chatId, null);
-      imageStateStoreRef.current.set(chatId, { busy: false, error: null });
+      imageStateStoreRef.current.set(chatId, {
+        mode: false,
+        busy: false,
+        error: null,
+      });
     },
     modelStore: modelStoreRef.current,
     imageStateStore: imageStateStoreRef.current,
@@ -230,13 +240,20 @@ export function useChatModelId(chatId: string): {
 // through to the registry-owned store so an in-flight request initiated in one
 // ChatPane mount can update the UI of a later remount of the same chat.
 export function useChatImageState(chatId: string): {
+  mode: boolean;
   busy: boolean;
   error: Error | null;
+  setMode: (mode: boolean) => void;
   setBusy: (busy: boolean) => void;
   setError: (error: Error | null) => void;
 } {
   const { imageStateStore } = useChatRegistry();
 
+  const mode = useSyncExternalStore(
+    (listener) => imageStateStore.subscribe(chatId, listener),
+    () => imageStateStore.get(chatId).mode,
+    () => false,
+  );
   const busy = useSyncExternalStore(
     (listener) => imageStateStore.subscribe(chatId, listener),
     () => imageStateStore.get(chatId).busy,
@@ -249,8 +266,10 @@ export function useChatImageState(chatId: string): {
   );
 
   return {
+    mode,
     busy,
     error,
+    setMode: (next) => imageStateStore.set(chatId, { mode: next }),
     setBusy: (next) => imageStateStore.set(chatId, { busy: next }),
     setError: (next) => imageStateStore.set(chatId, { error: next }),
   };

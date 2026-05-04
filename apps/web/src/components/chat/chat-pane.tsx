@@ -30,7 +30,6 @@ import {
   XIcon,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
 
 type ImageRouteResponse =
   | {
@@ -93,13 +92,13 @@ export function ChatPane({
   const { view } = useSettings();
   const { modelId, setModelId } = useChatModelId(chat.id);
   const {
+    mode: imageMode,
     busy: imageBusy,
     error: imageError,
+    setMode: setImageMode,
     setBusy: setImageBusy,
     setError: setImageError,
   } = useChatImageState(chat.id);
-
-  const [imageMode, setImageMode] = useState(false);
 
   const hasMessages = messages.length > 0;
   const configuredModels = view?.chat.models ?? [];
