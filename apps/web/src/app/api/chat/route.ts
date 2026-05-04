@@ -1,16 +1,91 @@
-import { codingAgent, type CodingAgentUIMessage } from "@oi-agent/agent";
-import { createAgentUIStreamResponse } from "ai";
+import { ensureChat, getChat, setChatTitle, touchChat } from "@/lib/db/chats";
+import { appendMessage, loadMessages } from "@/lib/db/messages";
+import { getWorkspace, touchWorkspace } from "@/lib/db/workspaces";
+import {
+  createCodingAgent,
+  type CodingAgentUIMessage,
+} from "@oi-agent/agent";
+import {
+  consumeStream,
+  createAgentUIStreamResponse,
+  createIdGenerator,
+} from "ai";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
 
-export async function POST(req: Request) {
-  const { messages } = (await req.json()) as {
-    messages: CodingAgentUIMessage[];
-  };
+export async function POST(req: Request): Promise<Response> {
+  const body = (await req.json().catch(() => null)) as {
+    chatId?: string;
+    workspaceId?: string;
+    message?: CodingAgentUIMessage;
+  } | null;
+
+  if (
+    !body ||
+    typeof body.chatId !== "string" ||
+    typeof body.workspaceId !== "string" ||
+    !body.message ||
+    typeof body.message.id !== "string"
+  ) {
+    return Response.json(
+      { error: "chatId, workspaceId, and message are required" },
+      { status: 400 }
+    );
+  }
+
+  const workspace = getWorkspace(body.workspaceId);
+  if (!workspace) {
+    return Response.json({ error: "Workspace not found" }, { status: 404 });
+  }
+
+  ensureChat({ id: body.chatId, workspaceId: body.workspaceId });
+
+  // Set the chat title from the first user message if it has not been set yet.
+  const chat = getChat(body.chatId);
+  if (chat && chat.title === null && body.message.role === "user") {
+    const text = extractFirstText(body.message);
+    if (text) setChatTitle(body.chatId, text.slice(0, 60));
+  }
+
+  // Persist the user message before streaming so a stream interruption never
+  // loses what the user typed.
+  appendMessage(body.chatId, body.message);
+  touchChat(body.chatId);
+  touchWorkspace(body.workspaceId);
+
+  const history = loadMessages(body.chatId);
+  const historyLength = history.length;
+
+  const agent = createCodingAgent({ workspaceRoot: workspace.rootPath });
+  const chatId = body.chatId;
 
   return createAgentUIStreamResponse({
-    agent: codingAgent,
-    uiMessages: messages,
+    agent,
+    uiMessages: history,
+    originalMessages: history,
+    generateMessageId: createIdGenerator({ prefix: "msg" }),
+    onFinish: ({ messages: finalMessages }) => {
+      // Persist whatever the agent appended on top of the original history —
+      // the assistant turn parts (text, reasoning, tool-* calls).
+      const newOnes = finalMessages.slice(historyLength);
+      for (const m of newOnes) {
+        appendMessage(chatId, m as CodingAgentUIMessage);
+      }
+      touchChat(chatId);
+    },
+    // Tee the SSE stream and consume it server-side so the agent loop runs to
+    // completion even if the client disconnects (the "Z" half of the X+Z model
+    // documented in ADR 0003).
+    consumeSseStream: ({ stream }) => consumeStream({ stream }),
   });
+}
+
+function extractFirstText(msg: CodingAgentUIMessage): string {
+  for (const part of msg.parts) {
+    if (part.type === "text" && typeof part.text === "string") {
+      return part.text.trim();
+    }
+  }
+  return "";
 }
