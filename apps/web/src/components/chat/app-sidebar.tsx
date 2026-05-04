@@ -2,6 +2,15 @@
 
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
   Popover,
@@ -17,9 +26,11 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
+  SidebarMenuAction,
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
+import { useChatRegistry } from "@/lib/chat-registry";
 import type { Chat } from "@/lib/db/chats";
 import type { Workspace } from "@/lib/db/workspaces";
 import { generateId } from "ai";
@@ -29,6 +40,7 @@ import {
   FolderPlusIcon,
   MessageSquarePlusIcon,
   SparklesIcon,
+  Trash2Icon,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -99,19 +111,12 @@ export function AppSidebar({
             ) : (
               <SidebarMenu>
                 {chats.map((chat) => (
-                  <SidebarMenuItem key={chat.id}>
-                    <SidebarMenuButton
-                      isActive={chat.id === activeChatId}
-                      tooltip={chat.title ?? "Untitled chat"}
-                      render={
-                        <Link href={`/w/${activeWorkspace.id}/c/${chat.id}`}>
-                          <span className="truncate">
-                            {chat.title ?? "Untitled chat"}
-                          </span>
-                        </Link>
-                      }
-                    />
-                  </SidebarMenuItem>
+                  <ChatRow
+                    key={chat.id}
+                    chat={chat}
+                    workspaceId={activeWorkspace.id}
+                    isActive={chat.id === activeChatId}
+                  />
                 ))}
               </SidebarMenu>
             )}
@@ -128,6 +133,93 @@ export function AppSidebar({
         </div>
       </SidebarFooter>
     </Sidebar>
+  );
+}
+
+function ChatRow({
+  chat,
+  workspaceId,
+  isActive,
+}: {
+  chat: Chat;
+  workspaceId: string;
+  isActive: boolean;
+}) {
+  const router = useRouter();
+  const registry = useChatRegistry();
+  const [open, setOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const title = chat.title ?? "Untitled chat";
+
+  const handleDelete = async () => {
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/chats/${encodeURIComponent(chat.id)}`, {
+        method: "DELETE",
+      });
+      if (!res.ok && res.status !== 404) {
+        return;
+      }
+      registry.drop(chat.id);
+      setOpen(false);
+      if (isActive) {
+        router.push(`/w/${workspaceId}`);
+      }
+      router.refresh();
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        isActive={isActive}
+        tooltip={title}
+        render={
+          <Link href={`/w/${workspaceId}/c/${chat.id}`}>
+            <span className="truncate">{title}</span>
+          </Link>
+        }
+      />
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <SidebarMenuAction
+          showOnHover
+          aria-label={`Delete ${title}`}
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setOpen(true);
+          }}
+        >
+          <Trash2Icon />
+        </SidebarMenuAction>
+
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete chat?</DialogTitle>
+            <DialogDescription>
+              <span className="font-medium text-foreground">{title}</span> and
+              all of its messages will be permanently removed. This can&rsquo;t
+              be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose render={<Button variant="outline" />}>
+              Cancel
+            </DialogClose>
+            <Button
+              variant="destructive"
+              onClick={handleDelete}
+              disabled={deleting}
+            >
+              {deleting ? "Deleting…" : "Delete"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </SidebarMenuItem>
   );
 }
 
