@@ -68,6 +68,47 @@ class ChatModelStore {
   }
 }
 
+type ImageRequestState = {
+  busy: boolean;
+  error: Error | null;
+};
+
+const EMPTY_IMAGE_STATE: ImageRequestState = { busy: false, error: null };
+
+// Per-chat in-flight state for image generation. Lives outside the ChatPane
+// component so that switching chats mid-request doesn't drop the loading
+// indicator or the error — the next mount reads the same store.
+class ChatImageStateStore {
+  private map = new Map<string, ImageRequestState>();
+  private listenersByChat = new Map<string, Set<() => void>>();
+
+  get(chatId: string): ImageRequestState {
+    return this.map.get(chatId) ?? EMPTY_IMAGE_STATE;
+  }
+
+  set(chatId: string, next: Partial<ImageRequestState>): void {
+    const merged = { ...this.get(chatId), ...next };
+    if (!merged.busy && merged.error === null) {
+      this.map.delete(chatId);
+    } else {
+      this.map.set(chatId, merged);
+    }
+    this.listenersByChat.get(chatId)?.forEach((l) => l());
+  }
+
+  subscribe(chatId: string, listener: () => void): () => void {
+    let set = this.listenersByChat.get(chatId);
+    if (!set) {
+      set = new Set();
+      this.listenersByChat.set(chatId, set);
+    }
+    set.add(listener);
+    return () => {
+      set!.delete(listener);
+    };
+  }
+}
+
 type Registry = {
   has: (chatId: string) => boolean;
   get: (chatId: string) => ChatInstance | undefined;
@@ -77,6 +118,7 @@ type Registry = {
   ) => ChatInstance;
   drop: (chatId: string) => void;
   modelStore: ChatModelStore;
+  imageStateStore: ChatImageStateStore;
 };
 
 const RegistryContext = createContext<Registry | null>(null);
@@ -116,6 +158,9 @@ export function ChatRegistryProvider({ children }: { children: ReactNode }) {
   // different chat and back resumes the same in-flight state.
   const mapRef = useRef<Map<string, ChatInstance>>(new Map());
   const modelStoreRef = useRef<ChatModelStore>(new ChatModelStore());
+  const imageStateStoreRef = useRef<ChatImageStateStore>(
+    new ChatImageStateStore(),
+  );
 
   const value: Registry = {
     has: (chatId) => mapRef.current.has(chatId),
@@ -135,8 +180,10 @@ export function ChatRegistryProvider({ children }: { children: ReactNode }) {
     drop: (chatId) => {
       mapRef.current.delete(chatId);
       modelStoreRef.current.set(chatId, null);
+      imageStateStoreRef.current.set(chatId, { busy: false, error: null });
     },
     modelStore: modelStoreRef.current,
+    imageStateStore: imageStateStoreRef.current,
   };
 
   return (
@@ -176,6 +223,36 @@ export function useChatModelId(chatId: string): {
   return {
     modelId,
     setModelId: (id) => modelStore.set(chatId, id),
+  };
+}
+
+// Reactively subscribe to per-chat image-generation state. The setters write
+// through to the registry-owned store so an in-flight request initiated in one
+// ChatPane mount can update the UI of a later remount of the same chat.
+export function useChatImageState(chatId: string): {
+  busy: boolean;
+  error: Error | null;
+  setBusy: (busy: boolean) => void;
+  setError: (error: Error | null) => void;
+} {
+  const { imageStateStore } = useChatRegistry();
+
+  const busy = useSyncExternalStore(
+    (listener) => imageStateStore.subscribe(chatId, listener),
+    () => imageStateStore.get(chatId).busy,
+    () => false,
+  );
+  const error = useSyncExternalStore(
+    (listener) => imageStateStore.subscribe(chatId, listener),
+    () => imageStateStore.get(chatId).error,
+    () => null,
+  );
+
+  return {
+    busy,
+    error,
+    setBusy: (next) => imageStateStore.set(chatId, { busy: next }),
+    setError: (next) => imageStateStore.set(chatId, { error: next }),
   };
 }
 

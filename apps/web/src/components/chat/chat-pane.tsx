@@ -14,7 +14,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import { useChatModelId } from "@/lib/chat-registry";
+import { useChatImageState, useChatModelId } from "@/lib/chat-registry";
 import { useSettings } from "@/lib/settings";
 import { useChat, type Chat } from "@ai-sdk/react";
 import type { CodingAgentUIMessage } from "@oi-agent/agent";
@@ -92,10 +92,14 @@ export function ChatPane({
   } = useChat<CodingAgentUIMessage>({ chat });
   const { view } = useSettings();
   const { modelId, setModelId } = useChatModelId(chat.id);
+  const {
+    busy: imageBusy,
+    error: imageError,
+    setBusy: setImageBusy,
+    setError: setImageError,
+  } = useChatImageState(chat.id);
 
   const [imageMode, setImageMode] = useState(false);
-  const [imageBusy, setImageBusy] = useState(false);
-  const [imageError, setImageError] = useState<Error | null>(null);
 
   const hasMessages = messages.length > 0;
   const configuredModels = view?.chat.models ?? [];
