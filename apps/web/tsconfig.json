@@ -12,17 +12,17 @@
     },
     "types": ["node", "react", "react-dom"]
   },
-  "include": [
-    "next-env.d.ts",
-    "**/*.ts",
-    "**/*.tsx",
-    ".next/types/**/*.ts"
-  ],
+  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
   "exclude": [
     "node_modules",
     ".next",
-    "dist",
-    "src/components/ai-elements",
-    "src/components/ui"
+    "dist"
+    // "src/components/ai-elements/context.tsx",
+    // "src/components/ai-elements/inline-citation.tsx",
+    // "src/components/ai-elements/jsx-preview.tsx",
+    // "src/components/ai-elements/plan.tsx",
+    // "src/components/ai-elements/speech-input.tsx",
+    // "src/components/ai-elements/stack-trace.tsx",
+    // "src/components/ai-elements/voice-selector.tsx"
   ]
 }
