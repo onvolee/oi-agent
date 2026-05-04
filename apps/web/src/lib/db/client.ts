@@ -1,12 +1,43 @@
 import Database from "better-sqlite3";
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 
 const DB_DIR = join(homedir(), ".oi-agent");
 const DB_PATH = join(DB_DIR, "chat.db");
-const SCHEMA_PATH = fileURLToPath(new URL("./schema.sql", import.meta.url));
+
+// Inlined to avoid runtime fs reads — Turbopack's SSR bundle mishandles
+// `fileURLToPath(new URL("./schema.sql", import.meta.url))` with a strict
+// instanceof URL check that fails on the bundled URL polyfill.
+const SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS workspaces (
+  id              TEXT PRIMARY KEY,
+  name            TEXT NOT NULL,
+  root_path       TEXT NOT NULL UNIQUE,
+  created_at      INTEGER NOT NULL,
+  last_opened_at  INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS chats (
+  id            TEXT PRIMARY KEY,
+  workspace_id  TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  title         TEXT,
+  created_at    INTEGER NOT NULL,
+  updated_at    INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS chats_workspace_updated
+  ON chats(workspace_id, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS messages (
+  id          TEXT PRIMARY KEY,
+  chat_id     TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+  role        TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
+  parts       TEXT NOT NULL,
+  created_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS messages_chat_created
+  ON messages(chat_id, created_at);
+`;
 
 // Cache the connection on globalThis so HMR in `next dev` reuses it instead of
 // opening a new handle on every module reload.
@@ -28,7 +59,7 @@ export function getDb(): Database.Database {
   db.pragma("foreign_keys = ON");
   db.pragma("busy_timeout = 5000");
 
-  db.exec(readFileSync(SCHEMA_PATH, "utf8"));
+  db.exec(SCHEMA_SQL);
 
   globalForDb.__oiAgentDb = db;
   return db;
