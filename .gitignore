@@ -32,6 +32,9 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 .cache
 *.tsbuildinfo
 
+# AI SDK DevTools captures
+.devtools
+
 # IntelliJ based IDEs
 .idea
 

@@ -1,4 +1,6 @@
+import { devToolsMiddleware } from "@ai-sdk/devtools";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
+import { wrapLanguageModel } from "ai";
 
 const baseURL = process.env.OPENAI_BASE_URL;
 const apiKey = process.env.OPENAI_API_KEY;
@@ -20,5 +22,14 @@ const provider = createOpenAICompatible({
   includeUsage: true,
 });
 
-export const chatModel = provider(modelId);
+const baseModel = provider(modelId);
+
+export const chatModel =
+  process.env.NODE_ENV === "production"
+    ? baseModel
+    : wrapLanguageModel({
+        model: baseModel,
+        middleware: devToolsMiddleware(),
+      });
+
 export const chatModelId = modelId;
