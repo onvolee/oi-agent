@@ -1,7 +1,12 @@
 export {
-  codingAgent,
   createCodingAgent,
   type CodingAgentUIMessage,
 } from "./agent";
-export { chatModel, chatModelId } from "./provider";
+export {
+  buildChatModel,
+  buildChatModelFromEnv,
+  buildImageModel,
+  type ChatModelInput,
+  type ImageModelInput,
+} from "./provider";
 export * from "./tools";

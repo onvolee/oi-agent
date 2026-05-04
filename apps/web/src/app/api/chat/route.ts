@@ -1,3 +1,4 @@
+import { loadChatModel } from "@/lib/agent-provider";
 import { ensureChat, getChat, setChatTitle, touchChat } from "@/lib/db/chats";
 import { appendMessage, loadMessages } from "@/lib/db/messages";
 import { getWorkspace, touchWorkspace } from "@/lib/db/workspaces";
@@ -19,6 +20,7 @@ export async function POST(req: Request): Promise<Response> {
     chatId?: string;
     workspaceId?: string;
     message?: CodingAgentUIMessage;
+    modelId?: string;
   } | null;
 
   if (
@@ -57,7 +59,25 @@ export async function POST(req: Request): Promise<Response> {
   const history = loadMessages(body.chatId);
   const historyLength = history.length;
 
-  const agent = createCodingAgent({ workspaceRoot: workspace.rootPath });
+  let model;
+  try {
+    model = loadChatModel({ modelIdOverride: body.modelId });
+  } catch (err) {
+    return Response.json(
+      {
+        error:
+          err instanceof Error
+            ? err.message
+            : "No chat provider configured.",
+      },
+      { status: 400 },
+    );
+  }
+
+  const agent = createCodingAgent({
+    workspaceRoot: workspace.rootPath,
+    model,
+  });
   const chatId = body.chatId;
 
   return createAgentUIStreamResponse({

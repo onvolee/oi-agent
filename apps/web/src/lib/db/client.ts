@@ -37,6 +37,12 @@ CREATE TABLE IF NOT EXISTS messages (
 );
 CREATE INDEX IF NOT EXISTS messages_chat_created
   ON messages(chat_id, created_at);
+
+CREATE TABLE IF NOT EXISTS settings (
+  key         TEXT PRIMARY KEY,
+  value       TEXT NOT NULL,
+  updated_at  INTEGER NOT NULL
+);
 `;
 
 // Cache the connection on globalThis so HMR in `next dev` reuses it instead of
@@ -46,21 +52,21 @@ const globalForDb = globalThis as unknown as {
 };
 
 export function getDb(): Database.Database {
-  if (globalForDb.__oiAgentDb) {
-    return globalForDb.__oiAgentDb;
+  if (!globalForDb.__oiAgentDb) {
+    mkdirSync(DB_DIR, { recursive: true });
+    const db = new Database(DB_PATH);
+
+    // WAL gives concurrent readers while a write is in flight; foreign_keys is
+    // off by default in SQLite and we rely on ON DELETE CASCADE.
+    db.pragma("journal_mode = WAL");
+    db.pragma("foreign_keys = ON");
+    db.pragma("busy_timeout = 5000");
+
+    globalForDb.__oiAgentDb = db;
   }
 
-  mkdirSync(DB_DIR, { recursive: true });
-  const db = new Database(DB_PATH);
-
-  // WAL gives concurrent readers while a write is in flight; foreign_keys is
-  // off by default in SQLite and we rely on ON DELETE CASCADE.
-  db.pragma("journal_mode = WAL");
-  db.pragma("foreign_keys = ON");
-  db.pragma("busy_timeout = 5000");
-
-  db.exec(SCHEMA_SQL);
-
-  globalForDb.__oiAgentDb = db;
-  return db;
+  // Apply schema on every call so HMR-cached connections still pick up new
+  // CREATE TABLE IF NOT EXISTS statements added since the connection opened.
+  globalForDb.__oiAgentDb.exec(SCHEMA_SQL);
+  return globalForDb.__oiAgentDb;
 }

@@ -25,6 +25,7 @@ export default function ChatPage() {
   return (
     <ChatPane
       chat={chat}
+      workspaceId={workspace.id}
       workspaceName={workspace.name}
       workspaceRootPath={workspace.rootPath}
     />

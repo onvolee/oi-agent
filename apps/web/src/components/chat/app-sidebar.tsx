@@ -1,5 +1,6 @@
 "use client";
 
+import { SettingsDialog } from "@/components/settings-dialog";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import {
@@ -129,7 +130,10 @@ export function AppSidebar({
           <span className="text-muted-foreground text-xs group-data-[collapsible=icon]:hidden">
             Theme
           </span>
-          <ThemeToggle />
+          <div className="flex items-center gap-1 group-data-[collapsible=icon]:flex-col">
+            <ThemeToggle />
+            <SettingsDialog />
+          </div>
         </div>
       </SidebarFooter>
     </Sidebar>

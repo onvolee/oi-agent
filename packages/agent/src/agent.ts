@@ -1,12 +1,16 @@
-import { ToolLoopAgent, stepCountIs, type InferAgentUIMessage } from "ai";
-import { chatModel } from "./provider";
 import {
+  type InferAgentUIMessage,
+  type LanguageModel,
+  ToolLoopAgent,
+  stepCountIs,
+} from "ai";
+import {
+  createBashTool,
+  createGrepTool,
+  editFileTool,
+  listDirTool,
   readFileTool,
   writeFileTool,
-  editFileTool,
-  createBashTool,
-  listDirTool,
-  createGrepTool,
 } from "./tools";
 
 const buildInstructions = (workspaceRoot: string) =>
@@ -28,11 +32,13 @@ Operating principles:
 
 export function createCodingAgent({
   workspaceRoot,
+  model,
 }: {
   workspaceRoot: string;
+  model: LanguageModel;
 }) {
   return new ToolLoopAgent({
-    model: chatModel,
+    model,
     instructions: buildInstructions(workspaceRoot),
     stopWhen: stepCountIs(40),
     tools: {
@@ -46,10 +52,6 @@ export function createCodingAgent({
   });
 }
 
-// Default agent rooted at the server's cwd. Kept for type inference and any
-// callers that have not yet plumbed an explicit workspace root.
-export const codingAgent = createCodingAgent({
-  workspaceRoot: process.cwd(),
-});
-
-export type CodingAgentUIMessage = InferAgentUIMessage<typeof codingAgent>;
+export type CodingAgentUIMessage = InferAgentUIMessage<
+  ReturnType<typeof createCodingAgent>
+>;

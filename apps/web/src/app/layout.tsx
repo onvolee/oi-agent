@@ -1,4 +1,5 @@
 import { ChatRegistryProvider } from "@/lib/chat-registry";
+import { SettingsProvider } from "@/lib/settings";
 import { ThemeProvider } from "@/components/theme-provider";
 import type { Metadata } from "next";
 import { JetBrains_Mono } from "next/font/google";
@@ -40,7 +41,9 @@ export default function RootLayout({
             enableSystem
             disableTransitionOnChange
           >
-            <ChatRegistryProvider>{children}</ChatRegistryProvider>
+            <SettingsProvider>
+              <ChatRegistryProvider>{children}</ChatRegistryProvider>
+            </SettingsProvider>
           </ThemeProvider>
         </TooltipProvider>
       </body>

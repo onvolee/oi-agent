@@ -64,6 +64,29 @@ export function MessageView({ message }: { message: CodingAgentUIMessage }) {
               );
             }
 
+            if (part.type === "file") {
+              if (part.mediaType.startsWith("image/")) {
+                return (
+                  <img
+                    key={key}
+                    src={part.url}
+                    alt={part.filename ?? "Generated image"}
+                    className="max-w-full rounded-lg border bg-muted"
+                  />
+                );
+              }
+              return (
+                <a
+                  key={key}
+                  href={part.url}
+                  download={part.filename}
+                  className="text-sm underline"
+                >
+                  {part.filename ?? "Download file"}
+                </a>
+              );
+            }
+
             if (part.type.startsWith("tool-")) {
               // eslint-disable-next-line @typescript-eslint/no-explicit-any
               return <ToolCall key={key} part={part as any} />;
