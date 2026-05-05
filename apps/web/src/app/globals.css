@@ -3,6 +3,13 @@
 @import "shadcn/tailwind.css";
 @import "../styles/design-tokens.css";
 
+/* Streamdown ships pre-bundled JS that uses Tailwind arbitrary classes like
+ * `text-[var(--sdm-c,inherit)]` for Shiki syntax colors. Tailwind v4 skips
+ * node_modules by default, so without this directive the classes are emitted
+ * onto spans but no matching CSS rule is generated and code blocks render
+ * uncolored. */
+@source "../../node_modules/streamdown/dist";
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
