@@ -73,11 +73,13 @@ export function ChatPane({
   workspaceId,
   workspaceName,
   workspaceRootPath,
+  historyError,
 }: {
   chat: Chat<CodingAgentUIMessage>;
   workspaceId: string;
   workspaceName: string;
   workspaceRootPath: string;
+  historyError?: Error | null;
 }) {
   const router = useRouter();
   const {
@@ -233,6 +235,19 @@ export function ChatPane({
         </div>
         <StatusDot status={status} />
       </header>
+
+      {historyError && (
+        <div
+          role="alert"
+          className="flex shrink-0 items-start gap-2 border-destructive/30 border-b bg-destructive/5 px-3 py-2 text-destructive text-xs sm:px-4"
+        >
+          <AlertCircleIcon className="mt-0.5 size-3.5 shrink-0" />
+          <p className="min-w-0 flex-1">
+            Couldn&rsquo;t load the previous messages for this chat (
+            {historyError.message}). You can still send a new message.
+          </p>
+        </div>
+      )}
 
       {hasMessages ? (
         <>

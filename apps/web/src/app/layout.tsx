@@ -1,5 +1,6 @@
 import { ChatRegistryProvider } from "@/lib/chat-registry";
 import { SettingsProvider } from "@/lib/settings";
+import { getSettingsView } from "@/lib/settings-server";
 import { ThemeProvider } from "@/components/theme-provider";
 import type { Metadata } from "next";
 import { JetBrains_Mono } from "next/font/google";
@@ -24,6 +25,10 @@ export default function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
+  // Read settings on the server so the first paint already has provider
+  // info — no client-side fetch flash before ModelPicker renders.
+  const initialSettings = getSettingsView();
+
   return (
     <html
       lang="en"
@@ -41,7 +46,7 @@ export default function RootLayout({
             enableSystem
             disableTransitionOnChange
           >
-            <SettingsProvider>
+            <SettingsProvider initialView={initialSettings}>
               <ChatRegistryProvider>{children}</ChatRegistryProvider>
             </SettingsProvider>
           </ThemeProvider>

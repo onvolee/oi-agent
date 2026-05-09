@@ -1,9 +1,10 @@
 "use client";
 
+import { saveSettingsAction } from "@/app/_actions/settings";
 import type {
   SettingsPatch,
   SettingsView,
-} from "@/app/api/settings/route";
+} from "@/lib/settings-server";
 import {
   createContext,
   createElement,
@@ -15,7 +16,7 @@ import {
   type ReactNode,
 } from "react";
 
-export type { SettingsPatch, SettingsView } from "@/app/api/settings/route";
+export type { SettingsPatch, SettingsView } from "@/lib/settings-server";
 
 export type ProviderFormValues = {
   apiUrl: string;
@@ -84,8 +85,16 @@ const SettingsContext = createContext<SettingsContextValue | null>(null);
 
 // App-level provider so a save from any component (Settings dialog) is
 // immediately observed by every other consumer (e.g. the chat model picker).
-export function SettingsProvider({ children }: { children: ReactNode }) {
-  const [view, setView] = useState<SettingsView | null>(null);
+// `initialView` is server-rendered (see app/layout.tsx) so the first paint has
+// settings already populated — no model-picker flash on first load.
+export function SettingsProvider({
+  children,
+  initialView,
+}: {
+  children: ReactNode;
+  initialView?: SettingsView | null;
+}) {
+  const [view, setView] = useState<SettingsView | null>(initialView ?? null);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
@@ -103,21 +112,18 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  // Defensive bootstrap: only fetch if we didn't get an initialView (e.g.
+  // legacy callers, or future code paths that mount this provider outside the
+  // root layout). Don't depend on `view` — refresh() is invoked explicitly
+  // from save().
   useEffect(() => {
-    void refresh();
+    if (view === null) void refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refresh]);
 
   const save = useCallback(async (values: SettingsFormValues) => {
-    const res = await fetch("/api/settings", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(formValuesToPatch(values)),
-    });
-    if (!res.ok) {
-      throw new Error(`PUT /api/settings failed (${res.status})`);
-    }
-    const json = (await res.json()) as SettingsView;
-    setView(json);
+    const next = await saveSettingsAction(formValuesToPatch(values));
+    setView(next);
   }, []);
 
   const value = useMemo<SettingsContextValue>(

@@ -1,5 +1,7 @@
 "use client";
 
+import { addWorkspaceAction } from "@/app/_actions/workspaces";
+import { deleteChatAction } from "@/app/_actions/chats";
 import { BadgeDot } from "@/components/design/badge-dot";
 import { SettingsDialog } from "@/components/settings-dialog";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -157,12 +159,8 @@ function ChatRow({
   const handleDelete = async () => {
     setDeleting(true);
     try {
-      const res = await fetch(`/api/chats/${encodeURIComponent(chat.id)}`, {
-        method: "DELETE",
-      });
-      if (!res.ok && res.status !== 404) {
-        return;
-      }
+      const result = await deleteChatAction(chat.id);
+      if (!result.ok) return;
       registry.drop(chat.id);
       setOpen(false);
       if (isActive) {
@@ -313,23 +311,13 @@ function AddWorkspaceForm({ onAdded }: { onAdded: () => void }) {
     setSubmitting(true);
 
     try {
-      const res = await fetch("/api/workspaces", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rootPath: path.trim() }),
-      });
-      const json = (await res.json().catch(() => null)) as {
-        workspace?: { id: string };
-        error?: string;
-      } | null;
-
-      if (!res.ok || !json?.workspace) {
-        setError(json?.error ?? `Request failed (${res.status})`);
+      const result = await addWorkspaceAction(path.trim());
+      if (!result.ok) {
+        setError(result.error);
         return;
       }
-
       onAdded();
-      router.push(`/w/${json.workspace.id}`);
+      router.push(`/w/${result.workspace.id}`);
       router.refresh();
     } finally {
       setSubmitting(false);

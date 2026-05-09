@@ -1,55 +1,17 @@
+import { type ProviderKind, upsertProviderConfig } from "@/lib/db/settings";
 import {
-  type ProviderConfig,
-  type ProviderKind,
-  listProviderConfigs,
-  maskApiKey,
-  upsertProviderConfig,
-} from "@/lib/db/settings";
+  type SettingsPatch,
+  getSettingsView,
+} from "@/lib/settings-server";
 
 export const runtime = "nodejs";
 
-export type ProviderConfigView = {
-  apiUrl: string;
-  hasKey: boolean;
-  apiKeyMask: string;
-  models: string[];
-};
-
-export type SettingsView = Record<ProviderKind, ProviderConfigView>;
-
-export type SettingsPatch = Partial<
-  Record<
-    ProviderKind,
-    {
-      apiUrl?: string;
-      // Empty string ⇒ "do not change". Pass a non-empty string to overwrite.
-      apiKey?: string;
-      models?: string[];
-    }
-  >
->;
+export type { ProviderConfigView, SettingsPatch, SettingsView } from "@/lib/settings-server";
 
 const KINDS: ProviderKind[] = ["chat", "image"];
 
-function toView(cfg: ProviderConfig): ProviderConfigView {
-  return {
-    apiUrl: cfg.apiUrl,
-    hasKey: cfg.apiKey.length > 0,
-    apiKeyMask: maskApiKey(cfg.apiKey),
-    models: cfg.models,
-  };
-}
-
-function snapshot(): SettingsView {
-  const configs = listProviderConfigs();
-  return {
-    chat: toView(configs.chat),
-    image: toView(configs.image),
-  };
-}
-
 export async function GET(): Promise<Response> {
-  return Response.json(snapshot());
+  return Response.json(getSettingsView());
 }
 
 export async function PUT(req: Request): Promise<Response> {
@@ -87,5 +49,5 @@ export async function PUT(req: Request): Promise<Response> {
     }
   }
 
-  return Response.json(snapshot());
+  return Response.json(getSettingsView());
 }

@@ -4,13 +4,17 @@ import { ChatPane } from "@/components/chat/chat-pane";
 import { useActiveWorkspace } from "@/components/chat/workspace-shell";
 import { useEnsuredChat } from "@/lib/chat-registry";
 import { Loader2Icon } from "lucide-react";
-import { useParams } from "next/navigation";
+import { use } from "react";
 
-export default function ChatPage() {
+export default function ChatPage({
+  params,
+}: {
+  params: Promise<{ workspaceId: string; chatId: string }>;
+}) {
+  const { chatId } = use(params);
   const workspace = useActiveWorkspace();
-  const params = useParams<{ chatId: string }>();
-  const chat = useEnsuredChat({
-    chatId: params.chatId,
+  const { chat, error: historyError } = useEnsuredChat({
+    chatId,
     workspaceId: workspace.id,
   });
 
@@ -28,6 +32,7 @@ export default function ChatPage() {
       workspaceId={workspace.id}
       workspaceName={workspace.name}
       workspaceRootPath={workspace.rootPath}
+      historyError={historyError}
     />
   );
 }

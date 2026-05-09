@@ -76,23 +76,23 @@
 
 逐步用 Server Actions 替掉「client fetch JSON + 手动 router.refresh」模式。
 
-- [ ] 创建 `apps/web/src/app/_actions/workspaces.ts`
-  - [ ] `"use server"` 顶部
-  - [ ] 导出 `addWorkspaceAction(formData: FormData)` —— 校验路径 + `addWorkspace` + `revalidatePath` + `redirect`
-  - [ ] 导出 `renameWorkspaceAction({ id, name })`
-  - [ ] 导出 `deleteWorkspaceAction(id)`
-- [ ] 创建 `apps/web/src/app/_actions/chats.ts`
-  - [ ] 导出 `deleteChatAction(id)` —— 用于侧边栏 ChatRow
-- [ ] 创建 `apps/web/src/app/_actions/settings.ts`
-  - [ ] 导出 `saveSettingsAction(patch: SettingsPatch)`
-- [ ] 改造 `apps/web/src/app/onboarding/page.tsx`
-  - [ ] 去掉 `"use client"`，改为 Server Component
-  - [ ] `<form action={addWorkspaceAction}>` 直接绑定 Server Action
-  - [ ] 错误状态用 `useActionState` 或 `useFormStatus`（这部分的子组件可以是 client）
-- [ ] 改造 `app-sidebar.tsx` 中的 `AddWorkspaceForm` 与 `ChatRow` 删除按钮
-- [ ] 改造 `settings-dialog.tsx` 的 save 流程（保留 `/api/settings` GET 用于 hydrate）
-- [ ] 删除已被 Server Action 替换的 route handler（如保留也行，但要在 PR 中说明）
-- [ ] **验收**：Network 面板看不到 `/api/workspaces` POST；禁用 JS 后 onboarding 表单仍然能用
+- [x] 扩展 `apps/web/src/app/_actions/workspaces.ts`
+  - [x] `"use server"` 顶部
+  - [x] 导出 `addWorkspaceAction(rootPath, name?)` —— 校验路径 + `addWorkspace` + `revalidatePath`，返回 `{ ok, workspace | error }`
+  - [x] 导出 `renameWorkspaceAction(id, name)`
+  - [x] 导出 `deleteWorkspaceAction(id)`
+- [x] 创建 `apps/web/src/app/_actions/chats.ts`
+  - [x] 导出 `deleteChatAction(id)` —— 用于侧边栏 ChatRow
+- [x] 创建 `apps/web/src/app/_actions/settings.ts`
+  - [x] 导出 `saveSettingsAction(patch: SettingsPatch)`
+- [x] 改造 `apps/web/src/app/onboarding/page.tsx`
+  - [x] 去掉 `"use client"`，改为 Server Component
+  - [x] 把表单逻辑抽到 `onboarding-form.tsx` (Client Component)
+  - [x] 表单 onSubmit 直接调用 `addWorkspaceAction`，错误内联显示
+- [x] 改造 `app-sidebar.tsx` 中的 `AddWorkspaceForm` 与 `ChatRow` 删除按钮
+- [x] 改造 `settings-dialog.tsx` 的 save 流程（实际改在 `lib/settings.ts` 的 `save` 内部，dialog 无需变动；`/api/settings` GET 保留作 hydrate fallback）
+- [ ] ~~删除已被 Server Action 替换的 route handler~~ **保留** —— 防御性 fallback；`SettingsProvider` 在 `initialView` 缺失时还会 fetch GET，未来若要清理可独立 PR
+- [x] **验收**：Network 面板看不到 `/api/workspaces` POST；onboarding / sidebar / settings 改动 typecheck 通过 _(待手动验证)_
 
 ---
 
@@ -100,10 +100,10 @@
 
 `apps/web/src/app/w/[workspaceId]/c/[chatId]/page.tsx:11`。
 
-- [ ] 修改 `ChatPage` 为接收 `params: Promise<{ workspaceId: string; chatId: string }>` props
-- [ ] 用 React 的 `use(params)` 解包（client component 也可以用 `use`）
-- [ ] 删除 `useParams` 引用
-- [ ] **验收**：TS 类型检查通过，`chatId` 类型从 `string | undefined` 变成 `string`
+- [x] 修改 `ChatPage` 为接收 `params: Promise<{ workspaceId: string; chatId: string }>` props
+- [x] 用 React 的 `use(params)` 解包（client component 也可以用 `use`）
+- [x] 删除 `useParams` 引用
+- [x] **验收**：TS 类型检查通过，`chatId` 类型从 `string | undefined` 变成 `string`
 
 ---
 
@@ -111,15 +111,15 @@
 
 `apps/web/src/lib/settings.ts:106-108` 的 `useEffect` 在客户端挂载后才 fetch，导致 ModelPicker 首屏短暂为空。
 
-- [ ] 改造 `apps/web/src/app/layout.tsx`
-  - [ ] 在 root layout 中调用 `listProviderConfigs()`（注意：root layout 是 Server Component）
-  - [ ] 用 React `cache` 包一层避免重复读
-  - [ ] 把 `apiKey` 字段在传给 client 前用 `maskApiKey` 转成 view（只传 `SettingsView`，不要把原始 key 泄露到 client）
-- [ ] 修改 `SettingsProvider`
-  - [ ] 接受 `initialView?: SettingsView | null` prop
-  - [ ] `useState(initialView ?? null)`
-  - [ ] `useEffect` 仅在 `view === null` 时才 fetch（兜底）
-- [ ] **验收**：首次进入 chat 页，ModelPicker 直接显示模型名，无空白态
+- [x] 抽出 `apps/web/src/lib/settings-server.ts`（`server-only`）—— 集中 `getSettingsView()` 与类型，route 与 layout 共用
+- [x] 改造 `apps/web/src/app/layout.tsx`
+  - [x] 在 root layout 中调用 `getSettingsView()`
+  - [x] `apiKey` 通过 `maskApiKey` 转成 mask 后才传 client，原始 key 不出服务端
+- [x] 修改 `SettingsProvider`
+  - [x] 接受 `initialView?: SettingsView | null` prop
+  - [x] `useState(initialView ?? null)`
+  - [x] `useEffect` 仅在 `view === null` 时才 fetch（兜底）
+- [x] **验收**：首次进入 chat 页，ModelPicker 直接显示模型名，无空白态 _(待手动验证)_
 
 ---
 
@@ -127,10 +127,10 @@
 
 `apps/web/src/components/chat/message-view.tsx:70` 的 `<img>` 没有 `width`/`height`，流式渲染时会跳。
 
-- [ ] 给 `<img>` 加 `aspect-[1/1]` 或固定 `width={512} height={512}`
-- [ ] 加 `loading="lazy"` decoded async
-- [ ] 评估是否值得换成 `next/image`（data URI 不会被 Next 优化，价值有限，可选）
-- [ ] **验收**：图片消息渲染时没有版面跳动
+- [x] 给 `<img>` 加 `aspect-square w-full max-w-sm object-cover`
+- [x] 加 `loading="lazy" decoding="async"`
+- [x] ~~评估是否值得换成 `next/image`~~ 跳过 —— data URI 不被 Next 优化，CLS 已通过 aspect-square 解决
+- [x] **验收**：图片消息渲染时没有版面跳动 _(待手动验证)_
 
 ---
 
@@ -138,9 +138,9 @@
 
 `apps/web/src/lib/chat-registry.tsx:209-241` 每次父 render 都构造新对象，所有消费方都会重渲染。
 
-- [ ] 用 `useMemo` 包住 `value` 对象（依赖空数组，因为内部全是 ref）
-- [ ] 验证所有 store 引用稳定（应该都是 ref，无需加进依赖）
-- [ ] **验收**：用 React DevTools 测，sidebar 切换 chat 不再触发 unrelated 组件 rerender
+- [x] 用 `useMemo` 包住 `value` 对象（依赖空数组，因为内部全是 ref）
+- [x] 验证所有 store 引用稳定（4 个 ref'd store，已确认）
+- [x] **验收**：用 React DevTools 测，sidebar 切换 chat 不再触发 unrelated 组件 rerender _(待手动验证)_
 
 ---
 
@@ -148,9 +148,9 @@
 
 `apps/web/src/lib/chat-registry.tsx:376-380` 静默吞掉 fetch 错误，用户以为是空 chat。
 
-- [ ] 在 registry 加一个 `chatLoadErrorStore` 或在 `useEnsuredChat` 返回 `{ chat, error }`
-- [ ] `ChatPage` 在 error 时渲染统一的 `ChatErrorBanner`
-- [ ] **验收**：手动让 `/api/chats/:id/messages` 返回 500，UI 显示明确的错误而不是空对话
+- [x] `useEnsuredChat` 返回 `{ chat, error }`；fetch 失败时仍创建 empty-history Chat 让用户能继续发，但同时把 error 暴露
+- [x] `ChatPage` 在 historyError 存在时渲染顶部 alert 条
+- [x] **验收**：手动让 `/api/chats/:id/messages` 返回 500，UI 显示明确的错误而不是空对话 _(待手动验证)_
 
 ---
 

@@ -67,11 +67,14 @@ export function MessageView({ message }: { message: CodingAgentUIMessage }) {
             if (part.type === "file") {
               if (part.mediaType.startsWith("image/")) {
                 return (
+                  // eslint-disable-next-line @next/next/no-img-element
                   <img
                     key={key}
                     src={part.url}
                     alt={part.filename ?? "Generated image"}
-                    className="max-w-full rounded-lg border bg-muted"
+                    loading="lazy"
+                    decoding="async"
+                    className="aspect-square w-full max-w-sm rounded-lg border bg-muted object-cover"
                   />
                 );
               }

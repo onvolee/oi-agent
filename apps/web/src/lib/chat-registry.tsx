@@ -7,6 +7,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -206,39 +207,45 @@ export function ChatRegistryProvider({ children }: { children: ReactNode }) {
   );
   const chatStatusStoreRef = useRef<ChatStatusStore>(new ChatStatusStore());
 
-  const value: Registry = {
-    has: (chatId) => mapRef.current.has(chatId),
-    get: (chatId) => mapRef.current.get(chatId),
-    create: (chatId, opts) => {
-      const existing = mapRef.current.get(chatId);
-      if (existing) return existing;
-      modelStoreRef.current.hydrate(chatId);
-      const chat = buildChat({
-        chatId,
-        ...opts,
-        modelStore: modelStoreRef.current,
-      });
-      mapRef.current.set(chatId, chat);
-      chatStatusStoreRef.current.set(chatId, chat.status);
-      chat["~registerStatusCallback"](() => {
+  // All four ref'd stores are stable for the provider's lifetime, so the
+  // value object is too — memoize so consumers don't rerender on every parent
+  // render.
+  const value = useMemo<Registry>(
+    () => ({
+      has: (chatId) => mapRef.current.has(chatId),
+      get: (chatId) => mapRef.current.get(chatId),
+      create: (chatId, opts) => {
+        const existing = mapRef.current.get(chatId);
+        if (existing) return existing;
+        modelStoreRef.current.hydrate(chatId);
+        const chat = buildChat({
+          chatId,
+          ...opts,
+          modelStore: modelStoreRef.current,
+        });
+        mapRef.current.set(chatId, chat);
         chatStatusStoreRef.current.set(chatId, chat.status);
-      });
-      return chat;
-    },
-    drop: (chatId) => {
-      mapRef.current.delete(chatId);
-      modelStoreRef.current.set(chatId, null);
-      imageStateStoreRef.current.set(chatId, {
-        mode: false,
-        busy: false,
-        error: null,
-      });
-      chatStatusStoreRef.current.set(chatId, null);
-    },
-    modelStore: modelStoreRef.current,
-    imageStateStore: imageStateStoreRef.current,
-    chatStatusStore: chatStatusStoreRef.current,
-  };
+        chat["~registerStatusCallback"](() => {
+          chatStatusStoreRef.current.set(chatId, chat.status);
+        });
+        return chat;
+      },
+      drop: (chatId) => {
+        mapRef.current.delete(chatId);
+        modelStoreRef.current.set(chatId, null);
+        imageStateStoreRef.current.set(chatId, {
+          mode: false,
+          busy: false,
+          error: null,
+        });
+        chatStatusStoreRef.current.set(chatId, null);
+      },
+      modelStore: modelStoreRef.current,
+      imageStateStore: imageStateStoreRef.current,
+      chatStatusStore: chatStatusStoreRef.current,
+    }),
+    [],
+  );
 
   return (
     <RegistryContext.Provider value={value}>
@@ -344,18 +351,22 @@ export function useChatPending(chatId: string): boolean {
 
 // Returns the long-lived Chat instance for chatId. On first access, fetches
 // the message history from the API and creates the instance. While the fetch
-// is pending, returns null — caller should render a loading state.
+// is pending, `chat` is null — caller should render a loading state. If the
+// fetch fails, `error` is set; we still create an empty-history instance so
+// the user can keep sending messages, but the caller should surface the error
+// so the user knows the prior history is missing.
 export function useEnsuredChat({
   chatId,
   workspaceId,
 }: {
   chatId: string;
   workspaceId: string;
-}): ChatInstance | null {
+}): { chat: ChatInstance | null; error: Error | null } {
   const registry = useChatRegistry();
   const [chat, setChat] = useState<ChatInstance | null>(
-    () => registry.get(chatId) ?? null
+    () => registry.get(chatId) ?? null,
   );
+  const [error, setError] = useState<Error | null>(null);
 
   useEffect(() => {
     if (chat && chat.id === chatId) return;
@@ -363,19 +374,28 @@ export function useEnsuredChat({
     const cached = registry.get(chatId);
     if (cached) {
       setChat(cached);
+      setError(null);
       return;
     }
 
     let cancelled = false;
     fetch(`/api/chats/${encodeURIComponent(chatId)}/messages`)
-      .then((res) => res.json() as Promise<{ messages: CodingAgentUIMessage[] }>)
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json() as Promise<{ messages: CodingAgentUIMessage[] }>;
+      })
       .then(({ messages }) => {
         if (cancelled) return;
         setChat(registry.create(chatId, { workspaceId, messages }));
+        setError(null);
       })
-      .catch(() => {
+      .catch((err) => {
         if (cancelled) return;
-        // Fallback to an empty-history instance so the user can still send.
+        setError(
+          err instanceof Error
+            ? err
+            : new Error("Failed to load chat history"),
+        );
         setChat(registry.create(chatId, { workspaceId, messages: [] }));
       });
 
@@ -384,5 +404,5 @@ export function useEnsuredChat({
     };
   }, [chatId, workspaceId, chat, registry]);
 
-  return chat;
+  return { chat, error };
 }
