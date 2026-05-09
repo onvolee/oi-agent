@@ -3,6 +3,7 @@ import {
   removeWorkspace,
   renameWorkspace,
 } from "@/lib/db/workspaces";
+import { revalidatePath } from "next/cache";
 
 export const runtime = "nodejs";
 
@@ -30,6 +31,7 @@ export async function PATCH(
   }
 
   renameWorkspace(id, body.name.trim());
+  revalidatePath("/", "layout");
   return Response.json({ workspace: getWorkspace(id) });
 }
 
@@ -44,5 +46,6 @@ export async function DELETE(
   }
 
   removeWorkspace(id);
+  revalidatePath("/", "layout");
   return new Response(null, { status: 204 });
 }

@@ -7,6 +7,7 @@ import {
 import { statSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
+import { revalidatePath } from "next/cache";
 
 export const runtime = "nodejs";
 
@@ -53,6 +54,8 @@ export async function POST(req: Request): Promise<Response> {
       : undefined;
 
   const workspace: Workspace = addWorkspace({ rootPath, name });
+  // New workspace shows up in every layout's workspace switcher.
+  revalidatePath("/", "layout");
   return Response.json({ workspace }, { status: 201 });
 }
 

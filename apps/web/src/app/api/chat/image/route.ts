@@ -4,6 +4,7 @@ import { appendMessage } from "@/lib/db/messages";
 import { getWorkspace, touchWorkspace } from "@/lib/db/workspaces";
 import type { CodingAgentUIMessage } from "@oi-agent/agent";
 import { createIdGenerator, experimental_generateImage } from "ai";
+import { revalidatePath } from "next/cache";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -99,6 +100,7 @@ export async function POST(req: Request): Promise<Response> {
     appendMessage(body.chatId, assistantMessage);
     touchChat(body.chatId);
     touchWorkspace(body.workspaceId);
+    revalidatePath(`/w/${body.workspaceId}`, "layout");
 
     return Response.json({
       ok: true,

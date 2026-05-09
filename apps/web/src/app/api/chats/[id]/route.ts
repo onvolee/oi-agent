@@ -1,4 +1,5 @@
 import { getChat, removeChat } from "@/lib/db/chats";
+import { revalidatePath } from "next/cache";
 
 export const runtime = "nodejs";
 
@@ -10,10 +11,12 @@ export async function DELETE(
 ): Promise<Response> {
   const { id } = await params;
 
-  if (!getChat(id)) {
+  const chat = getChat(id);
+  if (!chat) {
     return Response.json({ error: "Chat not found" }, { status: 404 });
   }
 
   removeChat(id);
+  revalidatePath(`/w/${chat.workspaceId}`, "layout");
   return new Response(null, { status: 204 });
 }

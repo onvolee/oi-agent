@@ -11,6 +11,7 @@ import {
   createAgentUIStreamResponse,
   createIdGenerator,
 } from "ai";
+import { revalidatePath } from "next/cache";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -55,6 +56,10 @@ export async function POST(req: Request): Promise<Response> {
   appendMessage(body.chatId, body.message);
   touchChat(body.chatId);
   touchWorkspace(body.workspaceId);
+
+  // Invalidate the workspace layout's cached sidebar/chat list so the next
+  // RSC re-fetch picks up the new (or renamed) chat row.
+  revalidatePath(`/w/${body.workspaceId}`, "layout");
 
   const history = loadMessages(body.chatId);
   const historyLength = history.length;

@@ -1,10 +1,6 @@
 import { WorkspaceShell } from "@/components/chat/workspace-shell";
 import { listChatsInWorkspace } from "@/lib/db/chats";
-import {
-  getWorkspace,
-  listWorkspaces,
-  touchWorkspace,
-} from "@/lib/db/workspaces";
+import { getWorkspace, listWorkspaces } from "@/lib/db/workspaces";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
@@ -18,8 +14,6 @@ export default async function WorkspaceLayout({
   const { workspaceId } = await params;
   const activeWorkspace = getWorkspace(workspaceId);
   if (!activeWorkspace) notFound();
-
-  touchWorkspace(workspaceId);
 
   const workspaces = listWorkspaces();
   const chats = listChatsInWorkspace(workspaceId);

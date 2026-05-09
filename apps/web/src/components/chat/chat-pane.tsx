@@ -30,6 +30,7 @@ import {
   XIcon,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useEffect, useRef } from "react";
 
 type ImageRouteResponse =
   | {
@@ -104,6 +105,17 @@ export function ChatPane({
   const configuredModels = view?.chat.models ?? [];
   const imageModeAvailable = (view?.image.models ?? []).length > 0;
 
+  // First transition into "streaming" means the server has accepted the body,
+  // inserted the chat row, and started the response — safe to refresh the
+  // sidebar's RSC tree so the new title shows up. Once per ChatPane mount.
+  const refreshedOnFirstStream = useRef(false);
+  useEffect(() => {
+    if (!refreshedOnFirstStream.current && status === "streaming") {
+      refreshedOnFirstStream.current = true;
+      router.refresh();
+    }
+  }, [status, router]);
+
   const submitImage = async (prompt: string) => {
     setImageError(null);
     setImageBusy(true);
@@ -137,6 +149,9 @@ export function ChatPane({
         json.userMessage,
         json.assistantMessage,
       ]);
+      // Server already revalidatePath'd the workspace layout; refresh now to
+      // pull the new chat row / title into the sidebar.
+      router.refresh();
     } catch (err) {
       setImageError(
         err instanceof Error ? err : new Error("Image generation failed"),
@@ -151,11 +166,8 @@ export function ChatPane({
     const hasAttachments = Boolean(message.files?.length);
     if (!(hasText || hasAttachments)) return;
 
-    const wasFirst = !hasMessages;
-
     if (imageMode) {
       void submitImage(message.text ?? "");
-      if (wasFirst) setTimeout(() => router.refresh(), 200);
       return;
     }
 
@@ -163,22 +175,14 @@ export function ChatPane({
       text: message.text || "Sent with attachments",
       files: message.files,
     });
-    // First message in a brand-new chat creates the row server-side; reload
-    // server data so the sidebar's chat list picks it up.
-    if (wasFirst) {
-      // small delay to let the request reach the server before refreshing
-      setTimeout(() => router.refresh(), 200);
-    }
   };
 
   const handleStarter = (prompt: string) => {
     if (imageMode) {
       void submitImage(prompt);
-      if (!hasMessages) setTimeout(() => router.refresh(), 200);
       return;
     }
     sendMessage({ text: prompt });
-    if (!hasMessages) setTimeout(() => router.refresh(), 200);
   };
 
   const composerStatus = imageMode

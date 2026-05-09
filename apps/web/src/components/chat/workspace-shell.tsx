@@ -1,11 +1,12 @@
 "use client";
 
+import { touchWorkspaceAction } from "@/app/_actions/workspaces";
 import { AppSidebar } from "@/components/chat/app-sidebar";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import type { Chat } from "@/lib/db/chats";
 import type { Workspace } from "@/lib/db/workspaces";
 import { useParams } from "next/navigation";
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useEffect, type ReactNode } from "react";
 
 const ActiveWorkspaceContext = createContext<Workspace | null>(null);
 
@@ -31,6 +32,12 @@ export function WorkspaceShell({
   children: ReactNode;
 }) {
   const params = useParams<{ chatId?: string }>();
+
+  // Bump last_opened_at once per workspace navigation. Kept out of the layout
+  // so server-side render stays side-effect-free.
+  useEffect(() => {
+    void touchWorkspaceAction(activeWorkspace.id);
+  }, [activeWorkspace.id]);
 
   return (
     <ActiveWorkspaceContext.Provider value={activeWorkspace}>

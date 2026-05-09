@@ -1,5 +1,6 @@
 import { createChat, listChatsInWorkspace } from "@/lib/db/chats";
 import { getWorkspace } from "@/lib/db/workspaces";
+import { revalidatePath } from "next/cache";
 
 export const runtime = "nodejs";
 
@@ -42,5 +43,6 @@ export async function POST(req: Request): Promise<Response> {
       : null;
 
   const chat = createChat({ workspaceId: body.workspaceId, title });
+  revalidatePath(`/w/${body.workspaceId}`, "layout");
   return Response.json({ chat }, { status: 201 });
 }
