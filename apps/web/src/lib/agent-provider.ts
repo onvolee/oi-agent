@@ -17,9 +17,9 @@ import type { ImageModel, LanguageModel } from "ai";
 //      model is used. An override that isn't in the configured list is
 //      ignored to prevent the client from sneaking in arbitrary ids.
 //   2. process.env (OPENAI_BASE_URL / OPENAI_API_KEY / OPENAI_MODEL).
-export function loadChatModel(opts?: {
+export async function loadChatModel(opts?: {
   modelIdOverride?: string;
-}): LanguageModel {
+}): Promise<LanguageModel> {
   const cfg = getProviderConfig("chat");
   const allowed = cfg.models.map((m) => m.trim()).filter(Boolean);
   const override = opts?.modelIdOverride?.trim();

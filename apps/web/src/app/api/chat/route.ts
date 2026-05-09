@@ -66,7 +66,7 @@ export async function POST(req: Request): Promise<Response> {
 
   let model;
   try {
-    model = loadChatModel({ modelIdOverride: body.modelId });
+    model = await loadChatModel({ modelIdOverride: body.modelId });
   } catch (err) {
     return Response.json(
       {

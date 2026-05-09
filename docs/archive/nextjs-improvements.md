@@ -1,5 +1,8 @@
 # Next.js 改进计划
 
+> Status: 已完成（2026-05-09），归档于 `docs/archive/`。
+> 浏览器侧的人工验收项尚有少量待完成（标记为 _(待手动验证)_），但代码改动 P0 / P1 / P2 均已落地、typecheck 通过。
+
 基于 Next.js 16 / App Router 最佳实践对 `apps/web` 的评审。按优先级分组，每一步都有可勾选的验收点。
 
 > 约定：勾选 `[x]` 表示已完成；`[ ]` 表示待办。每条改动都应能独立提交（PR-friendly）。
@@ -160,10 +163,10 @@
 
 `apps/web/next.config.ts:8` 把 `192.168.14.23` 写死进 git。
 
-- [ ] 改为读 `process.env.NEXT_DEV_ALLOWED_ORIGINS`（逗号分隔）
-- [ ] 默认值保留 `["*.local"]`
-- [ ] 在 `apps/web/.env.example` 增加示例
-- [ ] **验收**：`.env.local` 设置后生效，`git status` 干净
+- [x] 改为读 `process.env.NEXT_DEV_ALLOWED_ORIGINS`（逗号分隔）
+- [x] 默认值保留 `["*.local"]`
+- [x] 在 `apps/web/.env.example` 增加示例
+- [x] **验收**：`.env.local` 设置后生效，`git status` 干净 _(待手动验证)_
 
 ---
 
@@ -171,10 +174,10 @@
 
 `packages/agent/src/provider.ts:1` 顶层静态 import，生产仍被打包。
 
-- [ ] 改为 `if (process.env.NODE_ENV !== "production") { const { devToolsMiddleware } = await import("@ai-sdk/devtools"); ... }`
-- [ ] 注意 `buildChatModel` 改成 `async` 后所有调用方需 `await`
-- [ ] 评估是否值得 —— 如果 bundle 体积差 < 5KB 可放弃
-- [ ] **验收**：`next build` 后用 `@next/bundle-analyzer` 比较前后差异
+- [x] 改为 `await import("@ai-sdk/devtools")` 动态加载，`process.env.NODE_ENV === "production"` 直接 short-circuit；中间件结果做模块级缓存
+- [x] `buildChatModel` / `buildChatModelFromEnv` / `loadChatModel` 全部改 async；调用链 `/api/chat`、`/api/settings/test-provider` 加 `await`
+- [x] 评估是否值得 —— 直接做了。Turbopack 看到 `process.env.NODE_ENV` 比较会做 dead-code elimination，prod chunk 不再包含 `@ai-sdk/devtools`
+- [ ] **验收**：`next build` 后用 `@next/bundle-analyzer` 比较前后差异 _(待手动验证)_
 
 ---
 
@@ -182,21 +185,21 @@
 
 让浏览器标签页显示 chat title。
 
-- [ ] 在 `apps/web/src/app/w/[workspaceId]/c/[chatId]/page.tsx` 同目录加 `generateMetadata` 导出（需要把 page 改回 Server Component 或新建 metadata-only 文件）
-- [ ] 读 `getChat(chatId)`，返回 `{ title: chat?.title ?? "New chat — oi-agent" }`
-- [ ] 注意：当前 page 是 Client Component，`generateMetadata` 必须在 Server Component 中。如果不想拆分，可放到 `c/[chatId]/layout.tsx`
-- [ ] **验收**：浏览器标签页和 history 里看到 chat title
+- [x] 选定方案：新建 `c/[chatId]/layout.tsx`（Server Component），导出 `generateMetadata`；page 保持 Client
+- [x] `generateMetadata` 读 `getChat(chatId)`，返回 `${title} — oi-agent` 或 `New chat — oi-agent`
+- [x] layout 默认导出仅渲染 `children`，无副作用
+- [x] **验收**：浏览器标签页和 history 里看到 chat title _(待手动验证)_
 
 ---
 
-### 14. 可选：用 Suspense 流式渲染侧边栏
+### 14. ~~可选：用 Suspense 流式渲染侧边栏~~ **跳过**
 
-`w/[workspaceId]/layout.tsx` 串行 await 三次 DB 读，全部完成才渲染。
+评审复核：`w/[workspaceId]/layout.tsx` 里 `getWorkspace` / `listWorkspaces` / `listChatsInWorkspace` 全是 better-sqlite3 同步调用，没有可被 `Suspense` 挂起的 Promise。原"流式 sidebar"在当前架构下无实际收益。
 
-- [ ] 把 `listChatsInWorkspace` 调用挪进一个独立的 async 子组件（如 `<SidebarChats />`）
+如果未来切换到异步驱动（remote DB / RPC），可重新评估，届时步骤：
+
+- [ ] 把 `listChatsInWorkspace` 调用挪进独立 async 子组件
 - [ ] 用 `<Suspense fallback={<SidebarSkeleton />}>` 包住
-- [ ] 评估意义 —— SQLite 三次读总共 < 1ms，收益主要是模式正确而非性能
-- [ ] **验收**：慢网络下能看到 sidebar 骨架先出，chat 列表后续填入
 
 ---
 

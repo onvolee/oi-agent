@@ -92,7 +92,7 @@ async function testChatRoundtrip({
   }
 
   try {
-    const model = buildChatModel({
+    const model = await buildChatModel({
       baseURL: normalizeBaseUrl(apiUrl),
       apiKey,
       modelId,
